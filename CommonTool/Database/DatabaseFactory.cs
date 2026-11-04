@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using Microsoft.EntityFrameworkCore;
+ 
 namespace CommonTool.Database;
 
 public static class DatabaseFactory
@@ -18,6 +19,6 @@ public static class DatabaseFactory
             .UseSqlite($"Data Source={DatabasePath}")
             .Options;
 
-        return new AppDbContext(options);
+        return new DataContext(options);
     }
 }
