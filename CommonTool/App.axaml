@@ -3,13 +3,115 @@
              x:Class="CommonTool.App"
              xmlns:local="using:CommonTool"
              RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+    <!-- "Default" follows system theme variant ("Light" or "Dark"). -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="AppContentBackgroundBrush" Color="#F5F7FA" />
+                    <SolidColorBrush x:Key="AppSidebarBackgroundBrush" Color="#E9EEF5" />
+                    <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AppBorderBrush" Color="#CBD5E1" />
+                    <SolidColorBrush x:Key="AppPrimaryTextBrush" Color="#0F172A" />
+                    <SolidColorBrush x:Key="AppSecondaryTextBrush" Color="#334155" />
+
+                    <SolidColorBrush x:Key="AppButtonBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AppButtonBorderBrush" Color="#94A3B8" />
+                    <SolidColorBrush x:Key="AppButtonForegroundBrush" Color="#0F172A" />
+                    <SolidColorBrush x:Key="AppButtonHoverBackgroundBrush" Color="#DBEAFE" />
+                    <SolidColorBrush x:Key="AppButtonHoverBorderBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="AppButtonPressedBackgroundBrush" Color="#BFDBFE" />
+                    <SolidColorBrush x:Key="AppButtonDisabledBackgroundBrush" Color="#E2E8F0" />
+                    <SolidColorBrush x:Key="AppButtonDisabledForegroundBrush" Color="#64748B" />
+
+                    <SolidColorBrush x:Key="AppDangerCardBackgroundBrush" Color="#FEF2F2" />
+                    <SolidColorBrush x:Key="AppDangerCardBorderBrush" Color="#DC2626" />
+                    <SolidColorBrush x:Key="AppDangerCardTextBrush" Color="#991B1B" />
+                    <SolidColorBrush x:Key="AppDangerButtonBackgroundBrush" Color="#DC2626" />
+                    <SolidColorBrush x:Key="AppDangerButtonHoverBackgroundBrush" Color="#B91C1C" />
+                    <SolidColorBrush x:Key="AppDangerButtonPressedBackgroundBrush" Color="#991B1B" />
+                    <SolidColorBrush x:Key="AppDangerButtonForegroundBrush" Color="#FFFFFF" />
+                </ResourceDictionary>
+
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppContentBackgroundBrush" Color="#181C24" />
+                    <SolidColorBrush x:Key="AppSidebarBackgroundBrush" Color="#11141B" />
+                    <SolidColorBrush x:Key="AppCardBackgroundBrush" Color="#222834" />
+                    <SolidColorBrush x:Key="AppBorderBrush" Color="#333D4F" />
+                    <SolidColorBrush x:Key="AppPrimaryTextBrush" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="AppSecondaryTextBrush" Color="#CBD5E1" />
+
+                    <SolidColorBrush x:Key="AppButtonBackgroundBrush" Color="#232A38" />
+                    <SolidColorBrush x:Key="AppButtonBorderBrush" Color="#475569" />
+                    <SolidColorBrush x:Key="AppButtonForegroundBrush" Color="#F8FAFC" />
+                    <SolidColorBrush x:Key="AppButtonHoverBackgroundBrush" Color="#2F3B52" />
+                    <SolidColorBrush x:Key="AppButtonHoverBorderBrush" Color="#60A5FA" />
+                    <SolidColorBrush x:Key="AppButtonPressedBackgroundBrush" Color="#1C2330" />
+                    <SolidColorBrush x:Key="AppButtonDisabledBackgroundBrush" Color="#1E232E" />
+                    <SolidColorBrush x:Key="AppButtonDisabledForegroundBrush" Color="#64748B" />
+
+                    <SolidColorBrush x:Key="AppDangerCardBackgroundBrush" Color="#3B181C" />
+                    <SolidColorBrush x:Key="AppDangerCardBorderBrush" Color="#F87171" />
+                    <SolidColorBrush x:Key="AppDangerCardTextBrush" Color="#FEE2E2" />
+                    <SolidColorBrush x:Key="AppDangerButtonBackgroundBrush" Color="#DC2626" />
+                    <SolidColorBrush x:Key="AppDangerButtonHoverBackgroundBrush" Color="#EF4444" />
+                    <SolidColorBrush x:Key="AppDangerButtonPressedBackgroundBrush" Color="#B91C1C" />
+                    <SolidColorBrush x:Key="AppDangerButtonForegroundBrush" Color="#FFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
 
     <Application.DataTemplates>
-        <local:ViewLocator/>
+        <local:ViewLocator />
     </Application.DataTemplates>
-  
+
     <Application.Styles>
         <FluentTheme />
+
+        <Style Selector="Button.app-btn">
+            <Setter Property="Background" Value="{DynamicResource AppButtonBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppButtonBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource AppButtonForegroundBrush}" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Button.app-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppButtonHoverBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppButtonHoverBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppButtonForegroundBrush}" />
+        </Style>
+        <Style Selector="Button.app-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppButtonPressedBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppButtonHoverBorderBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppButtonForegroundBrush}" />
+        </Style>
+        <Style Selector="Button.app-btn:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppButtonDisabledBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppButtonDisabledForegroundBrush}" />
+        </Style>
+
+        <Style Selector="Button.danger-btn">
+            <Setter Property="Background" Value="{DynamicResource AppDangerButtonBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppDangerButtonBackgroundBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{DynamicResource AppDangerButtonForegroundBrush}" />
+            <Setter Property="Padding" Value="14,8" />
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.danger-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppDangerButtonHoverBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppDangerButtonHoverBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppDangerButtonForegroundBrush}" />
+        </Style>
+        <Style Selector="Button.danger-btn:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppDangerButtonPressedBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppDangerButtonPressedBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppDangerButtonForegroundBrush}" />
+        </Style>
     </Application.Styles>
 </Application>

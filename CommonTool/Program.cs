@@ -1,7 +1,7 @@
 ﻿using Avalonia;
 using System;
+using System.IO;
 using Serilog;
-using Microsoft.EntityFrameworkCore;
 
 namespace CommonTool;
 
@@ -10,12 +10,17 @@ sealed class Program
     [STAThread]
     public static void Main(string[] args)
     {
-        Log.Logger = new LoggerConfiguration()
-            .MinimumLevel.Debug() // Set minimum severity
-            .WriteTo.Console() // Output to console
-            .WriteTo.File("logs/myapp.txt", rollingInterval: RollingInterval.Day)
-            .CreateLogger();
+        var logDirectory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "CommonTool",
+            "logs");
+        Directory.CreateDirectory(logDirectory);
 
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Debug()
+            .WriteTo.Console()
+            .WriteTo.File(Path.Combine(logDirectory, "commontool_log_.txt"), rollingInterval: RollingInterval.Day)
+            .CreateLogger();
 
         try
         {
@@ -32,7 +37,6 @@ sealed class Program
         {
             Log.CloseAndFlush();
         }
-        
     }
 
     // Avalonia configuration, don't remove; also used by visual designer.
