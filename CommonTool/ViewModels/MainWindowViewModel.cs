@@ -9,6 +9,7 @@ using CommonTool.Services;
 using CommonTool.Workspace;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Serilog;
 
 namespace CommonTool.ViewModels;
 
@@ -111,7 +112,18 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var resolution = await _commandResolver.ResolveAsync(rawInput);
+        CommandResolutionResult resolution;
+        try
+        {
+            resolution = await _commandResolver.ResolveAsync(rawInput);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Database error while resolving command '{RawInput}'.", rawInput);
+            IsCommandError = true;
+            CommandFeedbackMessage = $"Database error: {ex.Message}";
+            return;
+        }
 
         if (resolution.Status == CommandResolutionStatus.EmptyInput)
         {
@@ -123,12 +135,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (resolution.Status != CommandResolutionStatus.Resolved)
         {
             var error = resolution.ErrorMessage ?? $"Unknown command '{rawInput}'.";
-            await _commandResolver.RecordHistoryAsync(
-                rawInput,
-                resolution.CommandText,
-                resolution.ScreenKey,
-                succeeded: false,
-                errorMessage: error);
+            await TryRecordHistoryAsync(rawInput, resolution.CommandText, resolution.ScreenKey, false, error);
 
             PushHistory(rawInput);
             IsCommandError = true;
@@ -141,12 +148,12 @@ public partial class MainWindowViewModel : ViewModelBase
             resolution.CommandText!,
             resolution.DisplayTitle);
 
-        await _commandResolver.RecordHistoryAsync(
+        await TryRecordHistoryAsync(
             rawInput,
             resolution.CommandText,
             resolution.ScreenKey,
-            succeeded: openResult.Success,
-            errorMessage: openResult.ErrorMessage);
+            openResult.Success,
+            openResult.ErrorMessage);
 
         PushHistory(rawInput);
 
@@ -160,6 +167,28 @@ public partial class MainWindowViewModel : ViewModelBase
         CommandInput = string.Empty;
         IsCommandError = false;
         CommandFeedbackMessage = string.Empty;
+    }
+
+    private async Task TryRecordHistoryAsync(
+        string rawInput,
+        string? resolvedCommandText,
+        string? resolvedScreenKey,
+        bool succeeded,
+        string? errorMessage)
+    {
+        try
+        {
+            await _commandResolver.RecordHistoryAsync(
+                rawInput,
+                resolvedCommandText,
+                resolvedScreenKey,
+                succeeded,
+                errorMessage);
+        }
+        catch (Exception ex)
+        {
+            Log.Warning(ex, "Failed to record command history for '{RawInput}'.", rawInput);
+        }
     }
 
     [RelayCommand]

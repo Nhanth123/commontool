@@ -211,4 +211,36 @@ internal sealed class MainWindowViewModelTests
 
         await manager.ShutdownAllAsync();
     }
+
+    [Test]
+    public async Task ExecuteCommandAsync_WhenDatabaseFails_SetsErrorFeedbackInsteadOfThrowing()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"commontool-mainerr-{Guid.NewGuid():N}");
+        var dbPath = Path.Combine(tempDir, "unmigrated.db");
+
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            var config = ServiceCollectionExtensions.BuildConfiguration(tempDir);
+            var services = new ServiceCollection();
+            services.AddCommonToolServices(config, dbPath);
+
+            using var provider = services.BuildServiceProvider();
+            var vm = provider.GetRequiredService<MainWindowViewModel>();
+
+            vm.CommandInput = "CLEAN,DESKTOP";
+            await vm.ExecuteCommandCommand.ExecuteAsync(null);
+
+            Assert.True(vm.IsCommandError);
+            Assert.Contains("Database error", vm.CommandFeedbackMessage);
+            Assert.Equal(0, vm.OpenTabs.Count);
+            await vm.ShutdownAsync();
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

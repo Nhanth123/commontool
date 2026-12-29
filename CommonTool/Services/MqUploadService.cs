@@ -117,19 +117,26 @@ public sealed class MqUploadService : IMqUploadService
             catch (OperationCanceledException)
             {
                 Log.Information("MQ upload cancelled after {Count} message(s) to {QueueManager}/{Queue}", messageCount, queueManagerName, queueName);
-                throw;
+                throw new MqUploadCancelledException(messageCount, cancellationToken);
             }
             catch (MQException mqEx)
             {
-                Log.Warning("IBM MQ error on {QueueManager}/{Queue}: ReasonCode={ReasonCode}, CompCode={CompCode}",
-                    queueManagerName, queueName, mqEx.ReasonCode, mqEx.CompCode);
-                return new MqUploadResult(false, $"MQ Error: Reason Code {mqEx.ReasonCode}, Comp Code {mqEx.CompCode}.", messageCount);
+                Log.Warning("IBM MQ error on {QueueManager}/{Queue}: ReasonCode={ReasonCode}, CompCode={CompCode}, SentCount={Count}",
+                    queueManagerName, queueName, mqEx.ReasonCode, mqEx.CompCode, messageCount);
+                return new MqUploadResult(
+                    false,
+                    $"MQ Error: Reason Code {mqEx.ReasonCode}, Comp Code {mqEx.CompCode}.{FormatPartialSuffix(messageCount)}",
+                    messageCount);
             }
             catch (Exception ex)
             {
                 var safeMessage = RedactSecret(ex.Message, _options.Password);
-                Log.Warning("MQ upload error on {QueueManager}/{Queue}: {Message}", queueManagerName, queueName, safeMessage);
-                return new MqUploadResult(false, $"Upload error: {safeMessage}", messageCount);
+                Log.Warning("MQ upload error on {QueueManager}/{Queue}: {Message} (SentCount={Count})",
+                    queueManagerName, queueName, safeMessage, messageCount);
+                return new MqUploadResult(
+                    false,
+                    $"Upload error: {safeMessage}{FormatPartialSuffix(messageCount)}",
+                    messageCount);
             }
             finally
             {
@@ -156,6 +163,9 @@ public sealed class MqUploadService : IMqUploadService
             }
         }, cancellationToken);
     }
+
+    private static string FormatPartialSuffix(int sentCount)
+        => sentCount > 0 ? $" ({sentCount} message(s) sent before error.)" : string.Empty;
 
     private static string RedactSecret(string? message, string? secret)
     {

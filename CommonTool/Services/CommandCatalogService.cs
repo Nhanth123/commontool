@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using CommonTool.Database;
 using CommonTool.Database.Entities;
 using CommonTool.Workspace;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace CommonTool.Services;
@@ -21,11 +22,12 @@ public sealed class CommandCatalogService(
 
     public async Task<IReadOnlyList<CommandDefinition>> GetAllAsync(CancellationToken cancellationToken = default)
     {
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         return await db.CommandDefinitions
             .AsNoTracking()
             .OrderBy(x => x.NormalizedCommandText)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     public async Task<CommandCatalogResult> CreateAsync(CommandCatalogRequest request, CancellationToken cancellationToken = default)
@@ -36,39 +38,47 @@ public sealed class CommandCatalogService(
         if (validation is not null)
             return validation;
 
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
-
-        var duplicateExists = await db.CommandDefinitions
-            .AsNoTracking()
-            .AnyAsync(x => x.NormalizedCommandText == normalized, cancellationToken);
-
-        if (duplicateExists)
-            return new CommandCatalogResult(false, $"Command '{trimmedCommand}' already exists.");
-
-        var now = DateTime.UtcNow;
-        var entity = new CommandDefinition
-        {
-            CommandText = trimmedCommand,
-            ScreenKey = descriptor!.ScreenKey,
-            DisplayTitle = NormalizeOptional(request.DisplayTitle),
-            Description = NormalizeOptional(request.Description),
-            IsEnabled = request.IsEnabled,
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now
-        };
-
-        db.CommandDefinitions.Add(entity);
-
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+            var duplicateExists = await db.CommandDefinitions
+                .AsNoTracking()
+                .AnyAsync(x => x.NormalizedCommandText == normalized, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (duplicateExists)
+                return new CommandCatalogResult(false, $"Command '{trimmedCommand}' already exists.");
+
+            var now = DateTime.UtcNow;
+            var entity = new CommandDefinition
+            {
+                CommandText = trimmedCommand,
+                ScreenKey = descriptor!.ScreenKey,
+                DisplayTitle = NormalizeOptional(request.DisplayTitle),
+                Description = NormalizeOptional(request.Description),
+                IsEnabled = request.IsEnabled,
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now
+            };
+
+            db.CommandDefinitions.Add(entity);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            return new CommandCatalogResult(true, $"Created command '{entity.CommandText}'.", entity);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
             return new CommandCatalogResult(false, $"Command '{trimmedCommand}' already exists.");
         }
-
-        return new CommandCatalogResult(true, $"Created command '{entity.CommandText}'.", entity);
+        catch (DbUpdateException ex)
+        {
+            return new CommandCatalogResult(false, $"Database error: {ex.InnerException?.Message ?? ex.Message}");
+        }
+        catch (SqliteException ex)
+        {
+            return new CommandCatalogResult(false, $"Database error: {ex.Message}");
+        }
     }
 
     public async Task<CommandCatalogResult> UpdateAsync(int id, CommandCatalogRequest request, CancellationToken cancellationToken = default)
@@ -79,67 +89,104 @@ public sealed class CommandCatalogService(
         if (validation is not null)
             return validation;
 
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
-
-        var entity = await db.CommandDefinitions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (entity is null)
-            return new CommandCatalogResult(false, $"Command #{id} was not found.");
-
-        var duplicateExists = await db.CommandDefinitions
-            .AsNoTracking()
-            .AnyAsync(x => x.NormalizedCommandText == normalized && x.Id != id, cancellationToken);
-
-        if (duplicateExists)
-            return new CommandCatalogResult(false, $"Command '{trimmedCommand}' already exists.");
-
-        entity.CommandText = trimmedCommand;
-        entity.ScreenKey = descriptor!.ScreenKey;
-        entity.DisplayTitle = NormalizeOptional(request.DisplayTitle);
-        entity.Description = NormalizeOptional(request.Description);
-        entity.IsEnabled = request.IsEnabled;
-        entity.UpdatedAtUtc = DateTime.UtcNow;
-
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+
+            var entity = await db.CommandDefinitions
+                .FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
+                .ConfigureAwait(false);
+            if (entity is null)
+                return new CommandCatalogResult(false, $"Command #{id} was not found.");
+
+            var duplicateExists = await db.CommandDefinitions
+                .AsNoTracking()
+                .AnyAsync(x => x.NormalizedCommandText == normalized && x.Id != id, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (duplicateExists)
+                return new CommandCatalogResult(false, $"Command '{trimmedCommand}' already exists.");
+
+            entity.CommandText = trimmedCommand;
+            entity.ScreenKey = descriptor!.ScreenKey;
+            entity.DisplayTitle = NormalizeOptional(request.DisplayTitle);
+            entity.Description = NormalizeOptional(request.Description);
+            entity.IsEnabled = request.IsEnabled;
+            entity.UpdatedAtUtc = DateTime.UtcNow;
+
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+            return new CommandCatalogResult(true, $"Updated command '{entity.CommandText}'.", entity);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
         {
             return new CommandCatalogResult(false, $"Command '{trimmedCommand}' already exists.");
         }
-
-        return new CommandCatalogResult(true, $"Updated command '{entity.CommandText}'.", entity);
+        catch (DbUpdateException ex)
+        {
+            return new CommandCatalogResult(false, $"Database error: {ex.InnerException?.Message ?? ex.Message}");
+        }
+        catch (SqliteException ex)
+        {
+            return new CommandCatalogResult(false, $"Database error: {ex.Message}");
+        }
     }
 
     public async Task<CommandCatalogResult> SetEnabledAsync(int id, bool isEnabled, CancellationToken cancellationToken = default)
     {
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        try
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
-        var entity = await db.CommandDefinitions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (entity is null)
-            return new CommandCatalogResult(false, $"Command #{id} was not found.");
+            var entity = await db.CommandDefinitions
+                .FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
+                .ConfigureAwait(false);
+            if (entity is null)
+                return new CommandCatalogResult(false, $"Command #{id} was not found.");
 
-        entity.IsEnabled = isEnabled;
-        entity.UpdatedAtUtc = DateTime.UtcNow;
-        await db.SaveChangesAsync(cancellationToken);
+            entity.IsEnabled = isEnabled;
+            entity.UpdatedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        var stateText = isEnabled ? "Enabled" : "Disabled";
-        return new CommandCatalogResult(true, $"{stateText} command '{entity.CommandText}'.", entity);
+            var stateText = isEnabled ? "Enabled" : "Disabled";
+            return new CommandCatalogResult(true, $"{stateText} command '{entity.CommandText}'.", entity);
+        }
+        catch (DbUpdateException ex)
+        {
+            return new CommandCatalogResult(false, $"Database error: {ex.InnerException?.Message ?? ex.Message}");
+        }
+        catch (SqliteException ex)
+        {
+            return new CommandCatalogResult(false, $"Database error: {ex.Message}");
+        }
     }
 
     public async Task<CommandCatalogResult> DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        try
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
 
-        var entity = await db.CommandDefinitions.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
-        if (entity is null)
-            return new CommandCatalogResult(false, $"Command #{id} was not found.");
+            var entity = await db.CommandDefinitions
+                .FirstOrDefaultAsync(x => x.Id == id, cancellationToken)
+                .ConfigureAwait(false);
+            if (entity is null)
+                return new CommandCatalogResult(false, $"Command #{id} was not found.");
 
-        var name = entity.CommandText;
-        db.CommandDefinitions.Remove(entity);
-        await db.SaveChangesAsync(cancellationToken);
+            var name = entity.CommandText;
+            db.CommandDefinitions.Remove(entity);
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
-        return new CommandCatalogResult(true, $"Deleted command '{name}'.");
+            return new CommandCatalogResult(true, $"Deleted command '{name}'.");
+        }
+        catch (DbUpdateException ex)
+        {
+            return new CommandCatalogResult(false, $"Database error: {ex.InnerException?.Message ?? ex.Message}");
+        }
+        catch (SqliteException ex)
+        {
+            return new CommandCatalogResult(false, $"Database error: {ex.Message}");
+        }
     }
 
     private CommandCatalogResult? ValidateRequest(
@@ -148,12 +195,16 @@ public sealed class CommandCatalogService(
         out string normalized,
         out ScreenDescriptor? descriptor)
     {
-        trimmedCommand = (request.CommandText ?? string.Empty).Trim();
-        normalized = trimmedCommand.ToUpperInvariant();
+        var rawCommand = request.CommandText ?? string.Empty;
+        trimmedCommand = rawCommand.Trim();
+        normalized = CommandTextNormalizer.NormalizeForSqlite(trimmedCommand);
         descriptor = null;
 
         if (string.IsNullOrEmpty(trimmedCommand))
             return new CommandCatalogResult(false, "Command text is required.");
+
+        if (CommandTextNormalizer.ContainsControlCharacters(trimmedCommand))
+            return new CommandCatalogResult(false, "Command text cannot contain tabs, line breaks, or control characters.");
 
         if (trimmedCommand.Length > 128)
             return new CommandCatalogResult(false, "Command text must be 128 characters or fewer.");
@@ -168,6 +219,15 @@ public sealed class CommandCatalogService(
             return new CommandCatalogResult(false, $"ScreenKey '{request.ScreenKey}' is not registered.");
 
         return null;
+    }
+
+    private static bool IsUniqueConstraintViolation(DbUpdateException ex)
+    {
+        if (ex.InnerException is not SqliteException sqlEx)
+            return false;
+
+        return sqlEx.SqliteExtendedErrorCode == 2067 ||
+               (sqlEx.SqliteErrorCode == 19 && sqlEx.Message.Contains("UNIQUE", StringComparison.OrdinalIgnoreCase));
     }
 
     private static string? NormalizeOptional(string? value)

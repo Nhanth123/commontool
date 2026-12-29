@@ -186,10 +186,11 @@
                     <ProgressBar IsIndeterminate="True"
                                  IsVisible="{Binding IsBusy}"
                                  Height="6" />
-                    <TextBlock Text="{Binding StatusMessage}"
+                    <TextBlock Classes="cmd-feedback"
+                               Classes.error="{Binding IsError}"
+                               Text="{Binding StatusMessage}"
                                FontSize="13"
-                               TextWrapping="Wrap"
-                               Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                               TextWrapping="Wrap" />
                 </StackPanel>
             </Border>
         </StackPanel>

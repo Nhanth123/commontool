@@ -144,27 +144,12 @@ public sealed partial class WorkspaceTabManager : ObservableObject, IWorkspaceTa
             catch (ObjectDisposedException)
             {
             }
-
-            var index = _openTabs.IndexOf(session);
-            if (index >= 0)
+            catch (Exception ex)
             {
-                if (ReferenceEquals(ActiveTab, session))
-                {
-                    ScreenTabSession? nextActive = null;
-                    if (index > 0)
-                        nextActive = _openTabs[index - 1];
-                    else if (_openTabs.Count > 1)
-                        nextActive = _openTabs[1];
-
-                    ActiveTab = nextActive;
-                }
-
-                _openTabs.RemoveAt(index);
+                Log.Error(ex, "Error in cancellation callback while closing tab session {SessionId}", session.SessionId);
             }
-            else if (ReferenceEquals(ActiveTab, session))
-            {
-                ActiveTab = _openTabs.LastOrDefault();
-            }
+
+            RemoveFromOpenTabs(session);
 
             try
             {
@@ -177,6 +162,8 @@ public sealed partial class WorkspaceTabManager : ObservableObject, IWorkspaceTa
         }
         finally
         {
+            RemoveFromOpenTabs(session);
+
             try
             {
                 await session.ViewModel.DisposeAsync();
@@ -198,6 +185,30 @@ public sealed partial class WorkspaceTabManager : ObservableObject, IWorkspaceTa
             session.LifetimeCts.Dispose();
             session.MarkClosed();
             Log.Information("Closed and disposed tab session {SessionId} ({ScreenKey})", session.SessionId, session.ScreenKey);
+        }
+    }
+
+    private void RemoveFromOpenTabs(ScreenTabSession session)
+    {
+        var index = _openTabs.IndexOf(session);
+        if (index >= 0)
+        {
+            if (ReferenceEquals(ActiveTab, session))
+            {
+                ScreenTabSession? nextActive = null;
+                if (index > 0)
+                    nextActive = _openTabs[index - 1];
+                else if (_openTabs.Count > 1)
+                    nextActive = _openTabs[1];
+
+                ActiveTab = nextActive;
+            }
+
+            _openTabs.RemoveAt(index);
+        }
+        else if (ReferenceEquals(ActiveTab, session))
+        {
+            ActiveTab = _openTabs.LastOrDefault();
         }
     }
 

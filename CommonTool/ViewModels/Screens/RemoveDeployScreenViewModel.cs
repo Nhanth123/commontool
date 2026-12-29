@@ -35,9 +35,9 @@ public sealed partial class RemoveDeployScreenViewModel : ScreenViewModelBase
         _deployFolderPath = options.Value.DeployFolderPath;
     }
 
-    private bool CanRequestDelete() => !IsBusy;
+    private bool CanRequestDelete() => !IsBusy && !IsShuttingDownOrCancelled;
 
-    private bool CanConfirmDelete() => !IsBusy && IsConfirmingDeployDelete;
+    private bool CanConfirmDelete() => !IsBusy && IsConfirmingDeployDelete && !IsShuttingDownOrCancelled;
 
     [RelayCommand(CanExecute = nameof(CanRequestDelete))]
     private void RequestRemoveDeployFolder()
@@ -49,25 +49,28 @@ public sealed partial class RemoveDeployScreenViewModel : ScreenViewModelBase
     }
 
     [RelayCommand(CanExecute = nameof(CanConfirmDelete))]
-    private async Task ConfirmRemoveDeployFolderAsync()
+    private Task ConfirmRemoveDeployFolderAsync()
     {
-        IsConfirmingDeployDelete = false;
-        IsBusy = true;
-        StatusMessage = $"Removing folder '{DeployFolderPath}'...";
+        return RunTrackedOperationAsync(async token =>
+        {
+            IsConfirmingDeployDelete = false;
+            IsBusy = true;
+            StatusMessage = $"Removing folder '{DeployFolderPath}'...";
 
-        try
-        {
-            var result = await _cleanupService.RemoveDeployFolderAsync(LifetimeToken);
-            StatusMessage = result.Message;
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Deploy folder deletion cancelled.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            try
+            {
+                var result = await _cleanupService.RemoveDeployFolderAsync(token);
+                StatusMessage = result.Message;
+            }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "Deploy folder deletion cancelled.";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        });
     }
 
     [RelayCommand]

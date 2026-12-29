@@ -34,12 +34,13 @@ public sealed class CommandResolver(
                 null);
         }
 
-        var normalized = trimmed.ToUpperInvariant();
+        var normalized = CommandTextNormalizer.NormalizeForSqlite(trimmed);
 
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         var definition = await db.CommandDefinitions
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.NormalizedCommandText == normalized, cancellationToken);
+            .FirstOrDefaultAsync(x => x.NormalizedCommandText == normalized, cancellationToken)
+            .ConfigureAwait(false);
 
         if (definition is null)
         {
@@ -101,7 +102,7 @@ public sealed class CommandResolver(
         if (string.IsNullOrEmpty(trimmedInput))
             return;
 
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         db.CommandHistory.Add(new CommandHistoryEntry
         {
             RawInput = Truncate(trimmedInput, 256)!,
@@ -112,7 +113,7 @@ public sealed class CommandResolver(
             ExecutedAtUtc = DateTime.UtcNow
         });
 
-        await db.SaveChangesAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<IReadOnlyList<string>> GetRecentInputsAsync(int maxCount = 50, CancellationToken cancellationToken = default)
@@ -120,13 +121,14 @@ public sealed class CommandResolver(
         if (maxCount <= 0)
             return Array.Empty<string>();
 
-        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken);
+        await using var db = await _dbFactory.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
         return await db.CommandHistory
             .AsNoTracking()
             .OrderByDescending(x => x.Id)
             .Select(x => x.RawInput)
             .Take(maxCount)
-            .ToListAsync(cancellationToken);
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private static string? Truncate(string? value, int maxLength)

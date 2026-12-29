@@ -67,6 +67,7 @@ public sealed partial class ScreenTabSession : ObservableObject
 
     internal Task CloseOnceAsync(Func<Task> closeAction)
     {
+        TaskCompletionSource tcs;
         lock (_closeLock)
         {
             if (_closeTask is not null)
@@ -79,9 +80,25 @@ public sealed partial class ScreenTabSession : ObservableObject
                 return Task.CompletedTask;
             }
 
-            OnPropertyChanged(nameof(State));
-            _closeTask = closeAction();
-            return _closeTask;
+            tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _closeTask = tcs.Task;
+        }
+
+        OnPropertyChanged(nameof(State));
+        return ExecuteCloseAsync(closeAction, tcs);
+    }
+
+    private static async Task ExecuteCloseAsync(Func<Task> closeAction, TaskCompletionSource tcs)
+    {
+        try
+        {
+            await closeAction();
+            tcs.TrySetResult();
+        }
+        catch (Exception ex)
+        {
+            tcs.TrySetException(ex);
+            throw;
         }
     }
 

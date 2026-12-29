@@ -204,4 +204,59 @@ internal sealed class DatabaseTests
                 Directory.Delete(tempDir, recursive: true);
         }
     }
+
+    private sealed class CapturingSyncContext : SynchronizationContext
+    {
+        public int PostCount { get; private set; }
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            PostCount++;
+            d(state);
+        }
+    }
+
+    private sealed class YieldingDbContextFactory(IDbContextFactory<DataContext> inner) : IDbContextFactory<DataContext>
+    {
+        public DataContext CreateDbContext() => inner.CreateDbContext();
+
+        public async Task<DataContext> CreateDbContextAsync(CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(5, cancellationToken).ConfigureAwait(false);
+            return await inner.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    [Test]
+    public void DatabaseInitializer_UsesConfigureAwaitFalse_DoesNotPostBackToCapturedSyncContext()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"commontool-synctx-{Guid.NewGuid():N}");
+        var dbPath = Path.Combine(tempDir, "test.db");
+
+        var previous = SynchronizationContext.Current;
+        var capturing = new CapturingSyncContext();
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(capturing);
+
+            var config = ServiceCollectionExtensions.BuildConfiguration(tempDir);
+            var services = new ServiceCollection();
+            services.AddCommonToolServices(config, dbPath);
+
+            using var provider = services.BuildServiceProvider();
+            var yieldingFactory = new YieldingDbContextFactory(provider.GetRequiredService<IDbContextFactory<DataContext>>());
+            var initializer = new DatabaseInitializer(yieldingFactory);
+
+            initializer.InitializeAsync().GetAwaiter().GetResult();
+
+            Assert.Equal(0, capturing.PostCount);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

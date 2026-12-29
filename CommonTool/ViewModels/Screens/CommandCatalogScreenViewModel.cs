@@ -9,6 +9,7 @@ using CommonTool.Services;
 using CommonTool.Workspace;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Serilog;
 
 namespace CommonTool.ViewModels.Screens;
 
@@ -103,9 +104,9 @@ public sealed partial class CommandCatalogScreenViewModel : ScreenViewModelBase
         IsEnabledInput = value.IsEnabled;
     }
 
-    private bool CanRun() => !IsBusy;
+    private bool CanRun() => !IsBusy && !IsShuttingDownOrCancelled;
 
-    private bool CanModifySelected() => !IsBusy && SelectedCommand is not null;
+    private bool CanModifySelected() => !IsBusy && SelectedCommand is not null && !IsShuttingDownOrCancelled;
 
     [RelayCommand]
     private void NewCommand()
@@ -124,124 +125,160 @@ public sealed partial class CommandCatalogScreenViewModel : ScreenViewModelBase
     }
 
     [RelayCommand(CanExecute = nameof(CanRun))]
-    private async Task RefreshAsync()
+    private Task RefreshAsync()
     {
-        IsBusy = true;
-        try
+        return RunTrackedOperationAsync(async token =>
         {
-            var selectedId = SelectedCommand?.Id;
-            await ReloadCommandsAsync(selectedId, LifetimeToken);
-            IsError = false;
-            StatusMessage = $"Loaded {Commands.Count} command(s).";
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Refresh cancelled.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            IsBusy = true;
+            try
+            {
+                var selectedId = SelectedCommand?.Id;
+                await ReloadCommandsAsync(selectedId, token);
+                IsError = false;
+                StatusMessage = $"Loaded {Commands.Count} command(s).";
+            }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "Refresh cancelled.";
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Database error while refreshing command catalog.");
+                IsError = true;
+                StatusMessage = $"Database error: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        });
     }
 
     [RelayCommand(CanExecute = nameof(CanRun))]
-    private async Task SaveAsync()
+    private Task SaveAsync()
     {
-        IsBusy = true;
-        try
+        return RunTrackedOperationAsync(async token =>
         {
-            var request = new CommandCatalogRequest(
-                CommandTextInput,
-                SelectedScreenKey,
-                DisplayTitleInput,
-                DescriptionInput,
-                IsEnabledInput);
-
-            var result = EditingId is int id
-                ? await _catalogService.UpdateAsync(id, request, LifetimeToken)
-                : await _catalogService.CreateAsync(request, LifetimeToken);
-
-            IsError = !result.Success;
-            StatusMessage = result.Message;
-
-            if (result.Success)
+            IsBusy = true;
+            try
             {
-                var selectId = result.Definition?.Id;
-                await ReloadCommandsAsync(selectId, LifetimeToken);
+                var request = new CommandCatalogRequest(
+                    CommandTextInput,
+                    SelectedScreenKey,
+                    DisplayTitleInput,
+                    DescriptionInput,
+                    IsEnabledInput);
+
+                var result = EditingId is int id
+                    ? await _catalogService.UpdateAsync(id, request, token)
+                    : await _catalogService.CreateAsync(request, token);
+
+                IsError = !result.Success;
+                StatusMessage = result.Message;
+
+                if (result.Success)
+                {
+                    var selectId = result.Definition?.Id;
+                    await ReloadCommandsAsync(selectId, token);
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Save cancelled.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "Save cancelled.";
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Database error while saving command definition.");
+                IsError = true;
+                StatusMessage = $"Database error: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        });
     }
 
     [RelayCommand(CanExecute = nameof(CanModifySelected))]
-    private async Task ToggleEnabledAsync()
+    private Task ToggleEnabledAsync()
     {
         var current = SelectedCommand;
         if (current is null)
-            return;
+            return Task.CompletedTask;
 
-        IsBusy = true;
-        try
+        return RunTrackedOperationAsync(async token =>
         {
-            var result = await _catalogService.SetEnabledAsync(current.Id, !current.IsEnabled, LifetimeToken);
-            IsError = !result.Success;
-            StatusMessage = result.Message;
-
-            if (result.Success)
+            IsBusy = true;
+            try
             {
-                await ReloadCommandsAsync(current.Id, LifetimeToken);
+                var result = await _catalogService.SetEnabledAsync(current.Id, !current.IsEnabled, token);
+                IsError = !result.Success;
+                StatusMessage = result.Message;
+
+                if (result.Success)
+                {
+                    await ReloadCommandsAsync(current.Id, token);
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Toggle cancelled.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "Toggle cancelled.";
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Database error while toggling command enabled state.");
+                IsError = true;
+                StatusMessage = $"Database error: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        });
     }
 
     [RelayCommand(CanExecute = nameof(CanModifySelected))]
-    private async Task DeleteSelectedAsync()
+    private Task DeleteSelectedAsync()
     {
         var current = SelectedCommand;
         if (current is null)
-            return;
+            return Task.CompletedTask;
 
-        IsBusy = true;
-        try
+        return RunTrackedOperationAsync(async token =>
         {
-            var result = await _catalogService.DeleteAsync(current.Id, LifetimeToken);
-            IsError = !result.Success;
-            StatusMessage = result.Message;
-
-            if (result.Success)
+            IsBusy = true;
+            try
             {
-                await ReloadCommandsAsync(null, LifetimeToken);
-                SelectedCommand = null;
-                EditingId = null;
-                CommandTextInput = string.Empty;
-                DisplayTitleInput = string.Empty;
-                DescriptionInput = string.Empty;
-                IsEnabledInput = true;
+                var result = await _catalogService.DeleteAsync(current.Id, token);
+                IsError = !result.Success;
+                StatusMessage = result.Message;
+
+                if (result.Success)
+                {
+                    await ReloadCommandsAsync(null, token);
+                    SelectedCommand = null;
+                    EditingId = null;
+                    CommandTextInput = string.Empty;
+                    DisplayTitleInput = string.Empty;
+                    DescriptionInput = string.Empty;
+                    IsEnabledInput = true;
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Delete cancelled.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "Delete cancelled.";
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Database error while deleting command definition.");
+                IsError = true;
+                StatusMessage = $"Database error: {ex.Message}";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        });
     }
 
     private async Task ReloadCommandsAsync(int? selectId, CancellationToken cancellationToken)

@@ -267,4 +267,54 @@ internal sealed class CommandCatalogAndResolverTests
 
         Assert.Equal(0, (await catalog.GetAllAsync()).Count);
     }
+
+    [Test]
+    public async Task CommandCatalogService_ReadOnlyOrBrokenDb_ReportsDatabaseErrorInsteadOfDuplicateCommand()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"commontool-dberr-{Guid.NewGuid():N}");
+        var dbPath = Path.Combine(tempDir, "unmigrated.db");
+
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            var config = ServiceCollectionExtensions.BuildConfiguration(tempDir);
+            var services = new ServiceCollection();
+            services.AddCommonToolServices(config, dbPath);
+
+            using var provider = services.BuildServiceProvider();
+            // Intentionally skip migrations so table does not exist (non-unique DbUpdateException / SqliteException)
+            var catalog = provider.GetRequiredService<ICommandCatalogService>();
+
+            var result = await catalog.CreateAsync(new CommandCatalogRequest("CLEAN,DESKTOP", ScreenKeys.CleanDesktop, null, null, true));
+
+            Assert.False(result.Success);
+            Assert.False(result.Message.Contains("already exists", StringComparison.OrdinalIgnoreCase),
+                $"Expected database error instead of duplicate message, got: {result.Message}");
+            Assert.Contains("Database error", result.Message);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Test]
+    public async Task CommandResolver_AndCatalog_MatchSqliteAsciiNormalizationForNonAsciiAndRejectControlChars()
+    {
+        await using var fixture = await TempDbFixture.CreateAsync();
+        var catalog = new CommandCatalogService(fixture.DbFactory, fixture.ScreenRegistry);
+        var resolver = new CommandResolver(fixture.DbFactory, fixture.ScreenRegistry);
+
+        var tabResult = await catalog.CreateAsync(new CommandCatalogRequest("CLEAN\tDESKTOP", ScreenKeys.CleanDesktop, null, null, true));
+        Assert.False(tabResult.Success);
+
+        var created = await catalog.CreateAsync(new CommandCatalogRequest("café,edit", ScreenKeys.CleanDesktop, null, null, true));
+        Assert.True(created.Success, created.Message);
+
+        var resolved = await resolver.ResolveAsync("  CAFé,EDIT  ");
+        Assert.Equal(CommandResolutionStatus.Resolved, resolved.Status);
+        Assert.Equal(ScreenKeys.CleanDesktop, resolved.ScreenKey);
+    }
 }

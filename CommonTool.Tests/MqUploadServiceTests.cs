@@ -260,4 +260,34 @@ internal sealed class MqUploadServiceTests
                 File.Delete(tempFile);
         }
     }
+
+    [Test]
+    public async Task MqUploadService_ErrorMidFile_IncludesPartialSentCountInMessage()
+    {
+        var tempFile = Path.Combine(Path.GetTempPath(), $"commontool-mq-mid-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(tempFile, "msg-1\nmsg-2\nmsg-3\n");
+
+        try
+        {
+            int count = 0;
+            var svc = new MqUploadService(
+                MsOptions.Create(new IbmMqOptions { HostName = "localhost", Port = 1414, Channel = "CH1" }),
+                (_, _, _) => new FakeMqQueueSession(_ =>
+                {
+                    if (++count == 2)
+                        throw new InvalidOperationException("Queue full");
+                }));
+
+            var result = await svc.UploadFileAsync(new MqUploadRequest(tempFile, "QM1", "Q1"));
+
+            Assert.False(result.Success);
+            Assert.Equal(1, result.SentCount);
+            Assert.Contains("1 message(s) sent before error", result.Message);
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+                File.Delete(tempFile);
+        }
+    }
 }

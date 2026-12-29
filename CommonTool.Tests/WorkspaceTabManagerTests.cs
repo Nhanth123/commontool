@@ -368,4 +368,52 @@ internal sealed class WorkspaceTabManagerTests
         await manager.CloseTabAsync(session);
         return (weakSession, weakVm, weakDep);
     }
+
+    [Test]
+    public async Task CloseTabAsync_ReentrantCloseFromCancellationCallback_RunsShutdownAndDisposeOnce()
+    {
+        var (provider, _, manager) = CreateHarness();
+        using var _ = provider;
+
+        var session = (await manager.OpenScreenAsync("TestScreen", "RE,1", "RE,1")).Session!;
+        var vm = (TestScreenViewModel)session.ViewModel;
+
+        Task? reentrantTask = null;
+        using var reg = vm.ExposedLifetimeToken.Register(() =>
+        {
+            reentrantTask = manager.CloseTabAsync(session);
+        });
+
+        await manager.CloseTabAsync(session);
+        if (reentrantTask is not null)
+            await reentrantTask;
+
+        Assert.Equal(1, vm.ShutdownCalls);
+        Assert.Equal(1, vm.DisposeManagedCalls);
+        Assert.Equal(1, vm.Dependency.DisposeCount);
+        Assert.Equal(0, manager.OpenTabs.Count);
+        Assert.Null(manager.ActiveTab);
+        Assert.Equal(TabSessionState.Closed, session.State);
+    }
+
+    [Test]
+    public async Task CloseTabAsync_ThrowingCancellationCallback_StillRemovesTabAndDisposesScope()
+    {
+        var (provider, _, manager) = CreateHarness();
+        using var _ = provider;
+
+        var session = (await manager.OpenScreenAsync("TestScreen", "CB,1", "CB,1")).Session!;
+        var vm = (TestScreenViewModel)session.ViewModel;
+
+        using var reg = vm.ExposedLifetimeToken.Register(() =>
+            throw new InvalidOperationException("Cancellation callback failed."));
+
+        await manager.CloseTabAsync(session);
+
+        Assert.Equal(0, manager.OpenTabs.Count);
+        Assert.Null(manager.ActiveTab);
+        Assert.Equal(TabSessionState.Closed, session.State);
+        Assert.Equal(1, vm.ShutdownCalls);
+        Assert.Equal(1, vm.Dependency.DisposeCount);
+    }
 }

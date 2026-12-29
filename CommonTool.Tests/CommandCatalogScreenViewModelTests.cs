@@ -184,4 +184,37 @@ internal sealed class CommandCatalogScreenViewModelTests
         Assert.True(vm.IsError);
         Assert.Contains("already exists", vm.StatusMessage);
     }
+
+    [Test]
+    public async Task RefreshCommand_WhenDatabaseFails_SetsIsErrorInsteadOfThrowing()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), $"commontool-catvm-err-{Guid.NewGuid():N}");
+        var dbPath = Path.Combine(tempDir, "unmigrated.db");
+
+        try
+        {
+            Directory.CreateDirectory(tempDir);
+            var config = ServiceCollectionExtensions.BuildConfiguration(tempDir);
+            var services = new ServiceCollection();
+            services.AddCommonToolServices(config, dbPath);
+
+            using var provider = services.BuildServiceProvider();
+            var catalogService = provider.GetRequiredService<ICommandCatalogService>();
+            var registry = provider.GetRequiredService<IScreenRegistry>();
+
+            await using var vm = new CommandCatalogScreenViewModel(catalogService, registry);
+            vm.AttachLifetimeToken(CancellationToken.None);
+
+            await vm.RefreshCommand.ExecuteAsync(null);
+
+            Assert.True(vm.IsError);
+            Assert.Contains("Database error", vm.StatusMessage);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

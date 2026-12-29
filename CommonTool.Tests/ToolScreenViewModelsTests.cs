@@ -181,4 +181,95 @@ internal sealed class ToolScreenViewModelsTests
         Assert.False(vm.IsBusy);
         Assert.Contains("cancelled", vm.StatusMessage.ToLowerInvariant());
     }
+
+    [Test]
+    public async Task UploadMessageScreenViewModel_ShutdownAsync_AwaitsInFlightUploadCleanupBeforeReturning()
+    {
+        var options = MsOptions.Create(new IbmMqOptions
+        {
+            HostName = "mq.local",
+            Port = 1414,
+            Channel = "DEV.SVRCONN",
+            QueueManagerName = "QM1",
+            QueueName = "Q1"
+        });
+
+        using var cts = new CancellationTokenSource();
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cleanupCompleted = false;
+
+        var fakeMq = new FakeMqUploadService(async (_, token) =>
+        {
+            started.TrySetResult(true);
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            finally
+            {
+                await Task.Delay(50);
+                cleanupCompleted = true;
+            }
+
+            return new MqUploadResult(true, "Done", 0);
+        });
+
+        await using var vm = new UploadMessageScreenViewModel(fakeMq, options, new FakeFilePickerService(null));
+        vm.AttachLifetimeToken(cts.Token);
+        vm.FilePath = @"C:\tmp\messages.txt";
+
+        var uploadTask = vm.UploadCommand.ExecuteAsync(null);
+        await started.Task;
+
+        cts.Cancel();
+        await vm.ShutdownAsync();
+
+        Assert.True(cleanupCompleted, "ShutdownAsync must await in-flight operation cleanup before returning.");
+        await uploadTask;
+    }
+
+    [Test]
+    public async Task UploadMessageScreenViewModel_CancelledMidUpload_DisplaysPartialSentCount()
+    {
+        var tempFile = Path.Combine(Path.GetTempPath(), $"commontool-mq-cancel-{Guid.NewGuid():N}.txt");
+        File.WriteAllText(tempFile, "msg-1\nmsg-2\nmsg-3\n");
+
+        try
+        {
+            var options = MsOptions.Create(new IbmMqOptions
+            {
+                HostName = "mq.local",
+                Port = 1414,
+                Channel = "DEV.SVRCONN",
+                QueueManagerName = "QM1",
+                QueueName = "Q1"
+            });
+
+            using var cts = new CancellationTokenSource();
+            var mqService = new MqUploadService(
+                options,
+                (_, _, _) => new CancellingFakeSession(() => cts.Cancel()));
+
+            await using var vm = new UploadMessageScreenViewModel(mqService, options, new FakeFilePickerService(null));
+            vm.AttachLifetimeToken(cts.Token);
+            vm.FilePath = tempFile;
+
+            await vm.UploadCommand.ExecuteAsync(null);
+
+            Assert.False(vm.IsBusy);
+            Assert.Contains("1 message(s)", vm.StatusMessage);
+        }
+        finally
+        {
+            if (File.Exists(tempFile))
+                File.Delete(tempFile);
+        }
+    }
+
+    private sealed class CancellingFakeSession(Action onPut) : IMqQueueSession
+    {
+        public void PutString(string message) => onPut();
+        public void Close() { }
+        public void Disconnect() { }
+    }
 }

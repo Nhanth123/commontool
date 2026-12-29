@@ -30,26 +30,29 @@ public sealed partial class CleanDesktopScreenViewModel : ScreenViewModelBase
         _desktopPath = options.Value.GetEffectiveDesktopPath();
     }
 
-    private bool CanRunCleanup() => !IsBusy;
+    private bool CanRunCleanup() => !IsBusy && !IsShuttingDownOrCancelled;
 
     [RelayCommand(CanExecute = nameof(CanRunCleanup))]
-    private async Task RunCleanupAsync()
+    private Task RunCleanupAsync()
     {
-        IsBusy = true;
-        StatusMessage = "Cleaning up desktop shortcuts...";
+        return RunTrackedOperationAsync(async token =>
+        {
+            IsBusy = true;
+            StatusMessage = "Cleaning up desktop shortcuts...";
 
-        try
-        {
-            var result = await _cleanupService.RemoveDesktopShortcutsAsync(LifetimeToken);
-            StatusMessage = result.Message;
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Desktop shortcut cleanup cancelled.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            try
+            {
+                var result = await _cleanupService.RemoveDesktopShortcutsAsync(token);
+                StatusMessage = result.Message;
+            }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "Desktop shortcut cleanup cancelled.";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        });
     }
 }

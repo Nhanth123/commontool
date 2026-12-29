@@ -31,22 +31,21 @@ public partial class App : Application
 
             try
             {
-                _serviceProvider
-                    .GetRequiredService<IDatabaseInitializer>()
-                    .InitializeAsync()
-                    .GetAwaiter()
-                    .GetResult();
+                var initializer = _serviceProvider.GetRequiredService<IDatabaseInitializer>();
+                System.Threading.Tasks.Task.Run(() => initializer.InitializeAsync()).GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {
                 Log.Fatal(ex, "Failed to initialize SQLite database schema.");
+                _serviceProvider.Dispose();
+                _serviceProvider = null;
                 throw;
             }
 
             var mainWindowViewModel = _serviceProvider.GetRequiredService<MainWindowViewModel>();
             try
             {
-                mainWindowViewModel.InitializeAsync().GetAwaiter().GetResult();
+                System.Threading.Tasks.Task.Run(() => mainWindowViewModel.InitializeAsync()).GetAwaiter().GetResult();
             }
             catch (Exception ex)
             {

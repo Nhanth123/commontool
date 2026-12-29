@@ -49,46 +49,58 @@ public sealed partial class UploadMessageScreenViewModel : ScreenViewModelBase
         _hostDisplay = FormatHostDisplay(mq);
     }
 
-    private bool CanInteract() => !IsBusy;
+    private bool CanInteract() => !IsBusy && !IsShuttingDownOrCancelled;
 
     [RelayCommand(CanExecute = nameof(CanInteract))]
-    private async Task BrowseFileAsync()
+    private Task BrowseFileAsync()
     {
-        try
+        return RunTrackedOperationAsync(async token =>
         {
-            var picked = await _filePickerService.PickSingleFileAsync("Select MQ Message File", LifetimeToken);
-            if (!string.IsNullOrWhiteSpace(picked))
+            try
             {
-                FilePath = picked;
-                StatusMessage = $"Selected file: {picked}";
+                var picked = await _filePickerService.PickSingleFileAsync("Select MQ Message File", token);
+                if (!string.IsNullOrWhiteSpace(picked))
+                {
+                    FilePath = picked;
+                    StatusMessage = $"Selected file: {picked}";
+                }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "File selection cancelled.";
-        }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "File selection cancelled.";
+            }
+        });
     }
 
     [RelayCommand(CanExecute = nameof(CanInteract))]
-    private async Task UploadAsync()
+    private Task UploadAsync()
     {
-        IsBusy = true;
-        StatusMessage = $"Uploading messages to '{QueueName}'...";
+        return RunTrackedOperationAsync(async token =>
+        {
+            IsBusy = true;
+            StatusMessage = $"Uploading messages to '{QueueName}'...";
 
-        try
-        {
-            var request = new MqUploadRequest(FilePath, QueueManagerName, QueueName);
-            var result = await _mqUploadService.UploadFileAsync(request, LifetimeToken);
-            StatusMessage = result.Message;
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "MQ upload cancelled.";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+            try
+            {
+                var request = new MqUploadRequest(FilePath, QueueManagerName, QueueName);
+                var result = await _mqUploadService.UploadFileAsync(request, token);
+                StatusMessage = result.Message;
+            }
+            catch (MqUploadCancelledException ex)
+            {
+                StatusMessage = ex.SentCount > 0
+                    ? $"MQ upload cancelled after {ex.SentCount} message(s) sent."
+                    : "MQ upload cancelled.";
+            }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "MQ upload cancelled.";
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        });
     }
 
     private static string FormatHostDisplay(IbmMqOptions options)
