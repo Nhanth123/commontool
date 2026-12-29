@@ -40,12 +40,14 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton(configuration);
         services.Configure<CleanupOptions>(configuration.GetSection(CleanupOptions.SectionName));
+        services.Configure<IbmMqOptions>(configuration.GetSection(IbmMqOptions.SectionName));
 
         services.AddDbContextFactory<DataContext>(options =>
             options.UseSqlite(DatabaseFactory.CreateConnectionString(databasePath)));
         services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
 
         services.AddSingleton<ICleanupService, CleanupService>();
+        services.AddSingleton<IMqUploadService, MqUploadService>();
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
 
