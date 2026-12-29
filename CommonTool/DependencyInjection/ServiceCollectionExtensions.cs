@@ -4,7 +4,10 @@ using CommonTool.Database;
 using CommonTool.Options;
 using CommonTool.Services;
 using CommonTool.ViewModels;
+using CommonTool.ViewModels.Screens;
 using CommonTool.Views;
+using CommonTool.Views.Screens;
+using CommonTool.Workspace;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +51,45 @@ public static class ServiceCollectionExtensions
 
         services.AddSingleton<ICleanupService, CleanupService>();
         services.AddSingleton<IMqUploadService, MqUploadService>();
+        services.AddSingleton<IFilePickerService, AvaloniaFilePickerService>();
+
+        services.AddSingleton<IScreenRegistry>(_ => new ScreenRegistry(
+        [
+            new ScreenDescriptor(
+                ScreenKeys.CleanDesktop,
+                "Clean Desktop",
+                "Remove .url shortcuts from the configured desktop folder.",
+                typeof(CleanDesktopScreenViewModel),
+                static () => new CleanDesktopScreenView()),
+            new ScreenDescriptor(
+                ScreenKeys.RemoveDeploy,
+                "Remove Deploy",
+                "Confirm and recursively delete the configured deploy folder.",
+                typeof(RemoveDeployScreenViewModel),
+                static () => new RemoveDeployScreenView()),
+            new ScreenDescriptor(
+                ScreenKeys.UploadMessage,
+                "Upload Message",
+                "Stream lines from a message file to an IBM MQ queue.",
+                typeof(UploadMessageScreenViewModel),
+                static () => new UploadMessageScreenView()),
+            new ScreenDescriptor(
+                ScreenKeys.CommandCatalog,
+                "Command Catalog",
+                "Manage database-defined commands mapped to registered screens.",
+                typeof(CommandCatalogScreenViewModel),
+                static () => new CommandCatalogScreenView())
+        ]));
+
+        services.AddSingleton<ICommandResolver, CommandResolver>();
+        services.AddSingleton<ICommandCatalogService, CommandCatalogService>();
+        services.AddSingleton<IWorkspaceTabManager, WorkspaceTabManager>();
+
+        services.AddScoped<CleanDesktopScreenViewModel>();
+        services.AddScoped<RemoveDeployScreenViewModel>();
+        services.AddScoped<UploadMessageScreenViewModel>();
+        services.AddScoped<CommandCatalogScreenViewModel>();
+
         services.AddTransient<MainWindowViewModel>();
         services.AddTransient<MainWindow>();
 

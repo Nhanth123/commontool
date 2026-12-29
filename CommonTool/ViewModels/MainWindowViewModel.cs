@@ -1,101 +1,274 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Threading;
 using System.Threading.Tasks;
-using CommonTool.Options;
 using CommonTool.Services;
+using CommonTool.Workspace;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.Options;
-using MsOptions = Microsoft.Extensions.Options.Options;
 
 namespace CommonTool.ViewModels;
 
 public partial class MainWindowViewModel : ViewModelBase
 {
-    private readonly ICleanupService _cleanupService;
+    private readonly IScreenRegistry _screenRegistry;
+    private readonly ICommandResolver _commandResolver;
+    private readonly IWorkspaceTabManager _tabManager;
+    private readonly List<string> _history = [];
+    private int _historyIndex = -1;
+    private bool _eventsDetached;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(CleanupDesktopCommand))]
-    [NotifyCanExecuteChangedFor(nameof(RequestRemoveDeployFolderCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmRemoveDeployFolderCommand))]
-    private bool _isBusy;
+    private string _commandInput = string.Empty;
 
     [ObservableProperty]
-    private string _statusMessage = "Ready.";
+    private string _commandFeedbackMessage = string.Empty;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ConfirmRemoveDeployFolderCommand))]
-    private bool _isConfirmingDeployDelete;
-
-    [ObservableProperty]
-    private string _deployFolderPath;
+    private bool _isCommandError;
 
     // Design-time constructor for Avalonia XAML previewer.
     public MainWindowViewModel()
-        : this(new CleanupService(MsOptions.Create(new CleanupOptions())), MsOptions.Create(new CleanupOptions()))
+        : this(
+            new ScreenRegistry(Array.Empty<ScreenDescriptor>()),
+            new DesignTimeCommandResolver(),
+            new DesignTimeWorkspaceTabManager())
     {
     }
 
-    public MainWindowViewModel(ICleanupService cleanupService, IOptions<CleanupOptions> cleanupOptions)
+    public MainWindowViewModel(
+        IScreenRegistry screenRegistry,
+        ICommandResolver commandResolver,
+        IWorkspaceTabManager tabManager)
     {
-        _cleanupService = cleanupService ?? throw new ArgumentNullException(nameof(cleanupService));
-        ArgumentNullException.ThrowIfNull(cleanupOptions);
+        _screenRegistry = screenRegistry ?? throw new ArgumentNullException(nameof(screenRegistry));
+        _commandResolver = commandResolver ?? throw new ArgumentNullException(nameof(commandResolver));
+        _tabManager = tabManager ?? throw new ArgumentNullException(nameof(tabManager));
 
-        _deployFolderPath = cleanupOptions.Value.DeployFolderPath;
+        _tabManager.PropertyChanged += OnTabManagerPropertyChanged;
+        if (_tabManager.OpenTabs is INotifyCollectionChanged observable)
+            observable.CollectionChanged += OnOpenTabsCollectionChanged;
     }
 
-    private bool CanRunAction() => !IsBusy;
+    public ReadOnlyObservableCollection<ScreenTabSession> OpenTabs => _tabManager.OpenTabs;
 
-    private bool CanConfirmDeployDelete() => !IsBusy && IsConfirmingDeployDelete;
-
-    [RelayCommand(CanExecute = nameof(CanRunAction))]
-    private async Task CleanupDesktopAsync()
+    public ScreenTabSession? ActiveTab
     {
-        IsConfirmingDeployDelete = false;
-        IsBusy = true;
-        StatusMessage = "Cleaning up desktop shortcuts...";
-
-        try
-        {
-            var result = await _cleanupService.RemoveDesktopShortcutsAsync();
-            StatusMessage = result.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        get => _tabManager.ActiveTab;
+        set => _tabManager.ActiveTab = value;
     }
 
-    [RelayCommand(CanExecute = nameof(CanRunAction))]
-    private void RequestRemoveDeployFolder()
-    {
-        IsConfirmingDeployDelete = true;
-        StatusMessage = string.IsNullOrWhiteSpace(DeployFolderPath)
-            ? "Deploy folder path is not configured in appsettings.json."
-            : $"Confirm permanent recursive deletion of '{DeployFolderPath}'?";
-    }
+    public bool HasOpenTabs => _tabManager.OpenTabs.Count > 0;
 
-    [RelayCommand(CanExecute = nameof(CanConfirmDeployDelete))]
-    private async Task ConfirmRemoveDeployFolderAsync()
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
-        IsConfirmingDeployDelete = false;
-        IsBusy = true;
-        StatusMessage = $"Removing folder '{DeployFolderPath}'...";
-
-        try
-        {
-            var result = await _cleanupService.RemoveDeployFolderAsync();
-            StatusMessage = result.Message;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        var recent = await _commandResolver.GetRecentInputsAsync(50, cancellationToken);
+        _history.Clear();
+        _history.AddRange(recent);
+        _historyIndex = -1;
     }
 
     [RelayCommand]
-    private void CancelRemoveDeployFolder()
+    private async Task OpenScreenByKeyAsync(string? screenKey)
     {
-        IsConfirmingDeployDelete = false;
-        StatusMessage = "Deploy folder deletion canceled.";
+        if (string.IsNullOrWhiteSpace(screenKey))
+            return;
+
+        if (!_screenRegistry.TryGet(screenKey, out var descriptor) || descriptor is null)
+        {
+            IsCommandError = true;
+            CommandFeedbackMessage = $"Screen '{screenKey}' is not registered.";
+            return;
+        }
+
+        var result = await _tabManager.OpenScreenAsync(
+            descriptor.ScreenKey,
+            descriptor.ScreenKey,
+            descriptor.DefaultTitle);
+
+        if (!result.Success)
+        {
+            IsCommandError = true;
+            CommandFeedbackMessage = result.ErrorMessage ?? $"Failed to open '{descriptor.DefaultTitle}'.";
+            return;
+        }
+
+        IsCommandError = false;
+        CommandFeedbackMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task ExecuteCommandAsync()
+    {
+        var rawInput = CommandInput?.Trim() ?? string.Empty;
+        if (string.IsNullOrEmpty(rawInput))
+        {
+            IsCommandError = false;
+            CommandFeedbackMessage = string.Empty;
+            return;
+        }
+
+        var resolution = await _commandResolver.ResolveAsync(rawInput);
+
+        if (resolution.Status == CommandResolutionStatus.EmptyInput)
+        {
+            IsCommandError = false;
+            CommandFeedbackMessage = string.Empty;
+            return;
+        }
+
+        if (resolution.Status != CommandResolutionStatus.Resolved)
+        {
+            var error = resolution.ErrorMessage ?? $"Unknown command '{rawInput}'.";
+            await _commandResolver.RecordHistoryAsync(
+                rawInput,
+                resolution.CommandText,
+                resolution.ScreenKey,
+                succeeded: false,
+                errorMessage: error);
+
+            PushHistory(rawInput);
+            IsCommandError = true;
+            CommandFeedbackMessage = error;
+            return;
+        }
+
+        var openResult = await _tabManager.OpenScreenAsync(
+            resolution.ScreenKey!,
+            resolution.CommandText!,
+            resolution.DisplayTitle);
+
+        await _commandResolver.RecordHistoryAsync(
+            rawInput,
+            resolution.CommandText,
+            resolution.ScreenKey,
+            succeeded: openResult.Success,
+            errorMessage: openResult.ErrorMessage);
+
+        PushHistory(rawInput);
+
+        if (!openResult.Success)
+        {
+            IsCommandError = true;
+            CommandFeedbackMessage = openResult.ErrorMessage ?? $"Failed to open '{resolution.CommandText}'.";
+            return;
+        }
+
+        CommandInput = string.Empty;
+        IsCommandError = false;
+        CommandFeedbackMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void SelectTab(ScreenTabSession? session)
+    {
+        if (session is not null && session.State == TabSessionState.Open)
+            ActiveTab = session;
+    }
+
+    [RelayCommand]
+    private Task CloseTabAsync(ScreenTabSession? session)
+    {
+        return session is null
+            ? Task.CompletedTask
+            : _tabManager.CloseTabAsync(session);
+    }
+
+    [RelayCommand]
+    private void HistoryUp()
+    {
+        if (_history.Count == 0)
+            return;
+
+        if (_historyIndex < _history.Count - 1)
+            _historyIndex++;
+
+        CommandInput = _history[_historyIndex];
+    }
+
+    [RelayCommand]
+    private void HistoryDown()
+    {
+        if (_history.Count == 0 || _historyIndex < 0)
+            return;
+
+        _historyIndex--;
+        CommandInput = _historyIndex >= 0 ? _history[_historyIndex] : string.Empty;
+    }
+
+    public async Task ShutdownAsync()
+    {
+        try
+        {
+            await _tabManager.ShutdownAllAsync();
+        }
+        finally
+        {
+            DetachEvents();
+        }
+    }
+
+    private void PushHistory(string input)
+    {
+        _history.Insert(0, input);
+        if (_history.Count > 50)
+            _history.RemoveAt(_history.Count - 1);
+        _historyIndex = -1;
+    }
+
+    private void OnTabManagerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(e.PropertyName) || e.PropertyName == nameof(IWorkspaceTabManager.ActiveTab))
+            OnPropertyChanged(nameof(ActiveTab));
+    }
+
+    private void OnOpenTabsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        OnPropertyChanged(nameof(HasOpenTabs));
+    }
+
+    private void DetachEvents()
+    {
+        if (_eventsDetached)
+            return;
+
+        _eventsDetached = true;
+        _tabManager.PropertyChanged -= OnTabManagerPropertyChanged;
+        if (_tabManager.OpenTabs is INotifyCollectionChanged observable)
+            observable.CollectionChanged -= OnOpenTabsCollectionChanged;
+    }
+
+    private sealed class DesignTimeCommandResolver : ICommandResolver
+    {
+        public Task<CommandResolutionResult> ResolveAsync(string rawInput, CancellationToken cancellationToken = default)
+            => Task.FromResult(new CommandResolutionResult(CommandResolutionStatus.UnknownCommand, rawInput, null, null, null, $"Unknown command '{rawInput}'."));
+
+        public Task RecordHistoryAsync(string rawInput, string? resolvedCommandText, string? resolvedScreenKey, bool succeeded, string? errorMessage, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
+
+        public Task<IReadOnlyList<string>> GetRecentInputsAsync(int maxCount = 50, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+    }
+
+    private sealed class DesignTimeWorkspaceTabManager : ObservableObject, IWorkspaceTabManager
+    {
+        private readonly ObservableCollection<ScreenTabSession> _tabs = [];
+        public ReadOnlyObservableCollection<ScreenTabSession> OpenTabs { get; }
+        public ScreenTabSession? ActiveTab { get; set; }
+
+        public DesignTimeWorkspaceTabManager()
+        {
+            OpenTabs = new ReadOnlyObservableCollection<ScreenTabSession>(_tabs);
+        }
+
+        public Task<TabOpenResult> OpenScreenAsync(string screenKey, string commandText, string? displayTitle = null, CancellationToken cancellationToken = default)
+            => Task.FromResult(new TabOpenResult(false, null, "Design-time only."));
+
+        public Task CloseTabAsync(ScreenTabSession session) => Task.CompletedTask;
+
+        public Task ShutdownAllAsync() => Task.CompletedTask;
     }
 }

@@ -15,6 +15,14 @@
                     <SolidColorBrush x:Key="AppBorderBrush" Color="#CBD5E1" />
                     <SolidColorBrush x:Key="AppPrimaryTextBrush" Color="#0F172A" />
                     <SolidColorBrush x:Key="AppSecondaryTextBrush" Color="#334155" />
+                    <SolidColorBrush x:Key="AppErrorTextBrush" Color="#B91C1C" />
+
+                    <SolidColorBrush x:Key="AppTabBarBackgroundBrush" Color="#E2E8F0" />
+                    <SolidColorBrush x:Key="AppTabBackgroundBrush" Color="#EDF2F7" />
+                    <SolidColorBrush x:Key="AppTabHoverBackgroundBrush" Color="#DBEAFE" />
+                    <SolidColorBrush x:Key="AppTabActiveBackgroundBrush" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="AppTabActiveBorderBrush" Color="#2563EB" />
+                    <SolidColorBrush x:Key="AppTabActiveForegroundBrush" Color="#0F172A" />
 
                     <SolidColorBrush x:Key="AppButtonBackgroundBrush" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="AppButtonBorderBrush" Color="#94A3B8" />
@@ -41,6 +49,14 @@
                     <SolidColorBrush x:Key="AppBorderBrush" Color="#333D4F" />
                     <SolidColorBrush x:Key="AppPrimaryTextBrush" Color="#F8FAFC" />
                     <SolidColorBrush x:Key="AppSecondaryTextBrush" Color="#CBD5E1" />
+                    <SolidColorBrush x:Key="AppErrorTextBrush" Color="#F87171" />
+
+                    <SolidColorBrush x:Key="AppTabBarBackgroundBrush" Color="#141820" />
+                    <SolidColorBrush x:Key="AppTabBackgroundBrush" Color="#1E2430" />
+                    <SolidColorBrush x:Key="AppTabHoverBackgroundBrush" Color="#2A3448" />
+                    <SolidColorBrush x:Key="AppTabActiveBackgroundBrush" Color="#222834" />
+                    <SolidColorBrush x:Key="AppTabActiveBorderBrush" Color="#3B82F6" />
+                    <SolidColorBrush x:Key="AppTabActiveForegroundBrush" Color="#F8FAFC" />
 
                     <SolidColorBrush x:Key="AppButtonBackgroundBrush" Color="#232A38" />
                     <SolidColorBrush x:Key="AppButtonBorderBrush" Color="#475569" />
@@ -112,6 +128,55 @@
             <Setter Property="Background" Value="{DynamicResource AppDangerButtonPressedBackgroundBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource AppDangerButtonPressedBackgroundBrush}" />
             <Setter Property="Foreground" Value="{DynamicResource AppDangerButtonForegroundBrush}" />
+        </Style>
+
+        <Style Selector="Border.tab-pill">
+            <Setter Property="Background" Value="{DynamicResource AppTabBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1,0,1,1" />
+            <Setter Property="CornerRadius" Value="0,0,6,6" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+        <Style Selector="Border.tab-pill.active">
+            <Setter Property="Background" Value="{DynamicResource AppTabActiveBackgroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource AppTabActiveBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1,2,1,1" />
+        </Style>
+
+        <Style Selector="Button.tab-select-btn">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}" />
+            <Setter Property="Padding" Value="10,6,4,6" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
+        <Style Selector="Border.tab-pill.active Button.tab-select-btn">
+            <Setter Property="Foreground" Value="{DynamicResource AppTabActiveForegroundBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style Selector="Button.tab-close-btn">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}" />
+            <Setter Property="Padding" Value="6,4,8,4" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.tab-close-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AppTabHoverBackgroundBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AppPrimaryTextBrush}" />
+        </Style>
+
+        <Style Selector="TextBlock.cmd-feedback">
+            <Setter Property="Foreground" Value="{DynamicResource AppSecondaryTextBrush}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style Selector="TextBlock.cmd-feedback.error">
+            <Setter Property="Foreground" Value="{DynamicResource AppErrorTextBrush}" />
+            <Setter Property="FontWeight" Value="Medium" />
         </Style>
     </Application.Styles>
 </Application>
