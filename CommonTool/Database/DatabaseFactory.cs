@@ -1,24 +1,41 @@
 ﻿using System;
 using System.IO;
 using Microsoft.EntityFrameworkCore;
- 
+using Microsoft.EntityFrameworkCore.Design;
+
 namespace CommonTool.Database;
 
-public static class DatabaseFactory
+public sealed class DatabaseFactory : IDesignTimeDbContextFactory<DataContext>
 {
-    private static readonly string DatabaseDirectory =
+    public static string DefaultDatabaseDirectory { get; } =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CommonTool");
 
-    private static readonly string DatabasePath = Path.Combine(DatabaseDirectory, "CommonTool.db");
+    public static string DefaultDatabasePath { get; } =
+        Path.Combine(DefaultDatabaseDirectory, "CommonTool.db");
 
-    public static DataContext CreateContext()
+    public static string CreateConnectionString(string? databasePath = null)
     {
-        Directory.CreateDirectory(DatabaseDirectory);
+        var effectivePath = string.IsNullOrWhiteSpace(databasePath)
+            ? DefaultDatabasePath
+            : databasePath.Trim();
 
+        var directory = Path.GetDirectoryName(effectivePath);
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        return $"Data Source={effectivePath}";
+    }
+
+    public static DataContext CreateContext(string? databasePath = null)
+    {
         var options = new DbContextOptionsBuilder<DataContext>()
-            .UseSqlite($"Data Source={DatabasePath}")
+            .UseSqlite(CreateConnectionString(databasePath))
             .Options;
 
         return new DataContext(options);
     }
+
+    public DataContext CreateDbContext(string[] args) => CreateContext();
 }
