@@ -43,6 +43,7 @@ public static class ServiceCollectionExtensions
 
         services.AddDbContextFactory<DataContext>(options =>
             options.UseSqlite(DatabaseFactory.CreateConnectionString(databasePath)));
+        services.AddSingleton<IDatabaseInitializer, DatabaseInitializer>();
 
         services.AddSingleton<ICleanupService, CleanupService>();
         services.AddTransient<MainWindowViewModel>();
