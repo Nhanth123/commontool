@@ -1,0 +1,267 @@
+<h2>Updated: Bottom-left command box + bottom tabs</h2>
+<p class="subtitle">Both put the command box at the bottom-left and open tabs nailed along the bottom of the screen. Pick whichever bar alignment feels cleaner.</p>
+
+<style>
+  .win-frame {
+    border: 1px solid var(--border, #334155);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #181c24;
+    color: #f8fafc;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    height: 250px;
+  }
+  .win-title {
+    background: #0f131a;
+    padding: 5px 10px;
+    font-size: 10px;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #2a3242;
+  }
+  .win-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .sidebar {
+    width: 148px;
+    background: #11141b;
+    border-right: 1px solid #2a3242;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .sidebar-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+  }
+  .sidebar-title {
+    font-weight: 600;
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-bottom: 2px;
+  }
+  .side-btn {
+    background: #232a38;
+    border: 1px solid #3c485c;
+    border-radius: 4px;
+    padding: 5px 7px;
+    font-size: 9.5px;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sidebar-cmd {
+    border-top: 1px solid #2a3242;
+    padding-top: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .cmd-label {
+    font-size: 8.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #60a5fa;
+    font-weight: 600;
+  }
+  .workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .pane-content {
+    flex: 1;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  .card-box {
+    background: #222834;
+    border: 1px solid #333d4f;
+    border-radius: 6px;
+    padding: 10px;
+    font-size: 10.5px;
+    color: #cbd5e1;
+  }
+  .card-title {
+    font-weight: 600;
+    color: #f8fafc;
+    margin-bottom: 4px;
+    font-size: 11.5px;
+  }
+  .bottom-tab-bar {
+    display: flex;
+    gap: 3px;
+    padding: 0 8px 6px 8px;
+    background: #141820;
+    border-top: 1px solid #2a3242;
+    align-items: flex-start;
+  }
+  .btab {
+    padding: 5px 10px;
+    font-size: 9.5px;
+    border-radius: 0 0 5px 5px;
+    background: #1e2430;
+    color: #94a3b8;
+    border: 1px solid #2a3242;
+    border-top: none;
+    white-space: nowrap;
+  }
+  .btab.active {
+    background: #222834;
+    color: #f8fafc;
+    border-color: #3b82f6;
+    border-top: 2px solid #3b82f6;
+    margin-top: -1px;
+    font-weight: 600;
+  }
+  .tab-close {
+    margin-left: 6px;
+    opacity: 0.65;
+  }
+  .unified-bottom {
+    border-top: 1px solid #2a3242;
+    background: #11141b;
+    padding: 5px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cmd-box {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #0f131a;
+    border: 1.5px solid #3b82f6;
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.5px;
+    color: #93c5fd;
+  }
+  .cmd-prompt {
+    color: #60a5fa;
+    font-weight: 700;
+  }
+  .cmd-enter {
+    margin-left: auto;
+    font-size: 8.5px;
+    color: #94a3b8;
+    background: #1e293b;
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+  .pill-tabs {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    flex: 1;
+    overflow: hidden;
+  }
+  .ptab {
+    padding: 4px 9px;
+    font-size: 9.5px;
+    border-radius: 4px;
+    background: #1e2430;
+    color: #94a3b8;
+    border: 1px solid #2a3242;
+    white-space: nowrap;
+  }
+  .ptab.active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #3b82f6;
+    font-weight: 600;
+  }
+</style>
+
+<div class="split">
+  <div class="card" data-choice="a1" onclick="toggleSelect(this)" style="margin:0;">
+    <div class="card-image" style="padding: 10px;">
+      <div class="win-frame">
+        <div class="win-title"><span>CommonTool</span><span>— □ ×</span></div>
+        <div class="win-body">
+          <div class="sidebar">
+            <div class="sidebar-menu">
+              <div class="sidebar-title">Tools</div>
+              <div class="side-btn">Clean Desktop</div>
+              <div class="side-btn">Remove Deploy</div>
+              <div class="side-btn">Upload Message</div>
+            </div>
+          </div>
+          <div class="workspace">
+            <div class="pane-content">
+              <div class="card-box">
+                <div class="card-title">MQ,UPLOAD</div>
+                Full right-hand area shows the active screen.
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="unified-bottom">
+          <div class="cmd-box" style="width: 150px;"><span class="cmd-prompt">&gt;</span> MQ,UPLOAD <span class="cmd-enter">↵</span></div>
+          <div class="pill-tabs">
+            <div class="ptab">CLEAN,DESKTOP<span class="tab-close">×</span></div>
+            <div class="ptab active">MQ,UPLOAD<span class="tab-close">×</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>1 — Unified Bottom Bar (Recommended)</h3>
+      <p>One clean bar along the bottom of the whole window: command box pinned bottom-left, open screen tabs lined up right beside it (stays intact even if the left sidebar collapses).</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="a2" onclick="toggleSelect(this)" style="margin:0;">
+    <div class="card-image" style="padding: 10px;">
+      <div class="win-frame">
+        <div class="win-title"><span>CommonTool</span><span>— □ ×</span></div>
+        <div class="win-body">
+          <div class="sidebar">
+            <div class="sidebar-menu">
+              <div class="sidebar-title">Tools</div>
+              <div class="side-btn">Clean Desktop</div>
+              <div class="side-btn">Remove Deploy</div>
+              <div class="side-btn">Upload Message</div>
+            </div>
+            <div class="sidebar-cmd">
+              <div class="cmd-label">Command</div>
+              <div class="cmd-box"><span class="cmd-prompt">&gt;</span> MQ,UPLOAD <span class="cmd-enter">↵</span></div>
+            </div>
+          </div>
+          <div class="workspace">
+            <div class="pane-content">
+              <div class="card-box">
+                <div class="card-title">MQ,UPLOAD</div>
+                Active screen above; tabs sit strictly under the right pane.
+              </div>
+            </div>
+            <div class="bottom-tab-bar">
+              <div class="btab">CLEAN,DESKTOP<span class="tab-close">×</span></div>
+              <div class="btab active">MQ,UPLOAD<span class="tab-close">×</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>2 — Split-Aligned Bottom</h3>
+      <p>Command box stays inside the bottom of the left sidebar; the tab strip sits strictly along the bottom of the right-hand pane.</p>
+    </div>
+  </div>
+</div>
