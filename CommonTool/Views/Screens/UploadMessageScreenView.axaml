@@ -1,0 +1,95 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CommonTool.ViewModels.Screens"
+             x:Class="CommonTool.Views.Screens.UploadMessageScreenView"
+             x:DataType="vm:UploadMessageScreenViewModel">
+    <ScrollViewer Padding="24">
+        <StackPanel Spacing="16" MaxWidth="720">
+            <TextBlock Text="Upload Message (IBM MQ)"
+                       FontSize="20"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+
+            <Border Background="{DynamicResource AppCardBackgroundBrush}"
+                    BorderBrush="{DynamicResource AppBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="16">
+                <StackPanel Spacing="12">
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Connection (from appsettings.json)"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}" />
+                        <TextBlock Text="{Binding HostDisplay}"
+                                   FontSize="13"
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,Auto">
+                        <TextBlock Grid.Row="0" Grid.Column="0"
+                                   Text="Queue Manager"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   Margin="0,0,0,4" />
+                        <TextBox Grid.Row="1" Grid.Column="0"
+                                 Text="{Binding QueueManagerName}"
+                                 PlaceholderText="e.g. QM1"
+                                 IsEnabled="{Binding !IsBusy}" />
+
+                        <TextBlock Grid.Row="0" Grid.Column="2"
+                                   Text="Queue Name"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}"
+                                   Margin="0,0,0,4" />
+                        <TextBox Grid.Row="1" Grid.Column="2"
+                                 Text="{Binding QueueName}"
+                                 PlaceholderText="e.g. DEV.QUEUE.1"
+                                 IsEnabled="{Binding !IsBusy}" />
+                    </Grid>
+
+                    <StackPanel Spacing="4">
+                        <TextBlock Text="Message File Path"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AppSecondaryTextBrush}" />
+                        <Grid ColumnDefinitions="*,8,Auto">
+                            <TextBox Grid.Column="0"
+                                     Text="{Binding FilePath}"
+                                     PlaceholderText="Select or enter path to message file"
+                                     IsEnabled="{Binding !IsBusy}" />
+                            <Button Grid.Column="2"
+                                    Classes="app-btn"
+                                    Command="{Binding BrowseFileCommand}"
+                                    Content="Browse..." />
+                        </Grid>
+                    </StackPanel>
+
+                    <Button Classes="app-btn"
+                            HorizontalAlignment="Left"
+                            Command="{Binding UploadCommand}"
+                            Content="Upload Messages" />
+                </StackPanel>
+            </Border>
+
+            <Border Background="{DynamicResource AppCardBackgroundBrush}"
+                    BorderBrush="{DynamicResource AppBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="16">
+                <StackPanel Spacing="10">
+                    <ProgressBar IsIndeterminate="True"
+                                 IsVisible="{Binding IsBusy}"
+                                 Height="6" />
+                    <TextBlock Text="{Binding StatusMessage}"
+                               FontSize="14"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

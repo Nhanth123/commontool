@@ -1,11 +1,14 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CommonTool.ViewModels"
+        xmlns:ws="using:CommonTool.Workspace"
+        xmlns:controls="using:CommonTool.Views.Controls"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="820" d:DesignHeight="480"
-        Width="820" Height="480"
-        MinWidth="680" MinHeight="400"
+        mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="620"
+        Width="980" Height="620"
+        MinWidth="760" MinHeight="460"
+        x:Name="RootWindow"
         x:Class="CommonTool.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Icon="/Assets/avalonia-logo.ico"
@@ -18,90 +21,152 @@
     </Design.DataContext>
 
     <SplitView IsPaneOpen="True"
-               OpenPaneLength="240"
+               OpenPaneLength="250"
                CompactPaneLength="30"
                DisplayMode="CompactInline"
                Background="{DynamicResource AppContentBackgroundBrush}"
                PaneBackground="{DynamicResource AppSidebarBackgroundBrush}">
         <SplitView.Pane>
             <Border BorderBrush="{DynamicResource AppBorderBrush}"
-                    BorderThickness="0,0,1,0"
-                    Padding="16">
-                <StackPanel Spacing="12">
-                    <TextBlock Text="Tools"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource AppPrimaryTextBrush}"
-                               Margin="0,0,0,4" />
+                    BorderThickness="0,0,1,0">
+                <Grid RowDefinitions="*,Auto">
+                    <ScrollViewer Grid.Row="0" Padding="16">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="Tools"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AppPrimaryTextBrush}"
+                                       Margin="0,0,0,4" />
 
-                    <Button Classes="app-btn"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Command="{Binding CleanupDesktopCommand}"
-                            Content="Clean Desktop Shortcuts" />
+                            <Button Classes="app-btn"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding OpenScreenByKeyCommand}"
+                                    CommandParameter="{x:Static ws:ScreenKeys.CleanDesktop}"
+                                    Content="Clean Desktop Shortcuts" />
 
-                    <Button Classes="app-btn"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Command="{Binding RequestRemoveDeployFolderCommand}"
-                            Content="Remove Deploy Folder" />
+                            <Button Classes="app-btn"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding OpenScreenByKeyCommand}"
+                                    CommandParameter="{x:Static ws:ScreenKeys.RemoveDeploy}"
+                                    Content="Remove Deploy Folder" />
 
-                    <Button Classes="app-btn"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left"
-                            Click="OnClick"
-                            Content="Upload Message" />
-                </StackPanel>
+                            <Button Classes="app-btn"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding OpenScreenByKeyCommand}"
+                                    CommandParameter="{x:Static ws:ScreenKeys.UploadMessage}"
+                                    Content="Upload Message" />
+
+                            <Button Classes="app-btn"
+                                    HorizontalAlignment="Stretch"
+                                    HorizontalContentAlignment="Left"
+                                    Command="{Binding OpenScreenByKeyCommand}"
+                                    CommandParameter="{x:Static ws:ScreenKeys.CommandCatalog}"
+                                    Content="Command Catalog" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="1"
+                            BorderBrush="{DynamicResource AppBorderBrush}"
+                            BorderThickness="0,1,0,0"
+                            Padding="12,10">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="COMMAND"
+                                       FontSize="11"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AppSecondaryTextBrush}" />
+
+                            <Grid ColumnDefinitions="*,6,Auto">
+                                <TextBox Grid.Column="0"
+                                         x:Name="CommandInputBox"
+                                         Text="{Binding CommandInput}"
+                                         PlaceholderText="Type command..."
+                                         KeyDown="CommandInputBox_OnKeyDown" />
+                                <Button Grid.Column="2"
+                                        Classes="app-btn"
+                                        Padding="10,6"
+                                        Command="{Binding ExecuteCommandCommand}"
+                                        Content="↵"
+                                        ToolTip.Tip="Open command screen" />
+                            </Grid>
+
+                            <TextBlock Classes="cmd-feedback"
+                                       Classes.error="{Binding IsCommandError}"
+                                       Text="{Binding CommandFeedbackMessage}"
+                                       IsVisible="{Binding CommandFeedbackMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
             </Border>
         </SplitView.Pane>
 
         <SplitView.Content>
-            <StackPanel Margin="24" Spacing="16">
-                <TextBlock Text="Status"
-                           FontSize="20"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource AppPrimaryTextBrush}" />
+            <Grid RowDefinitions="*,Auto">
+                <Grid Grid.Row="0">
+                    <controls:WorkspaceScreenHost x:Name="ScreenHost"
+                                                  ActiveSession="{Binding ActiveTab}"
+                                                  IsVisible="{Binding HasOpenTabs}" />
 
-                <Border Background="{DynamicResource AppCardBackgroundBrush}"
-                        BorderBrush="{DynamicResource AppBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="16">
-                    <StackPanel Spacing="12">
-                        <ProgressBar IsIndeterminate="True"
-                                     IsVisible="{Binding IsBusy}"
-                                     Height="6" />
-
-                        <TextBlock Text="{Binding StatusMessage}"
-                                   FontSize="14"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource AppPrimaryTextBrush}" />
-                    </StackPanel>
-                </Border>
-
-                <Border IsVisible="{Binding IsConfirmingDeployDelete}"
-                        Background="{DynamicResource AppDangerCardBackgroundBrush}"
-                        BorderBrush="{DynamicResource AppDangerCardBorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="8"
-                        Padding="16">
-                    <StackPanel Spacing="12">
-                        <TextBlock Text="This will permanently delete the configured deploy folder and all files inside it."
-                                   FontSize="14"
-                                   FontWeight="Medium"
-                                   TextWrapping="Wrap"
-                                   Foreground="{DynamicResource AppDangerCardTextBrush}" />
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Button Classes="danger-btn"
-                                    Command="{Binding ConfirmRemoveDeployFolderCommand}"
-                                    Content="Confirm Delete" />
-                            <Button Classes="app-btn"
-                                    Command="{Binding CancelRemoveDeployFolderCommand}"
-                                    Content="Cancel" />
+                    <Border IsVisible="{Binding !HasOpenTabs}"
+                            VerticalAlignment="Center"
+                            HorizontalAlignment="Center"
+                            MaxWidth="460"
+                            Background="{DynamicResource AppCardBackgroundBrush}"
+                            BorderBrush="{DynamicResource AppBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8"
+                            Padding="24">
+                        <StackPanel Spacing="10">
+                            <TextBlock Text="No screens open"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AppPrimaryTextBrush}" />
+                            <TextBlock Text="Choose a tool from the left sidebar, open Command Catalog to define your SQLite commands, or type a command in the bottom-left box and press Enter."
+                                       FontSize="13"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AppSecondaryTextBrush}" />
                         </StackPanel>
-                    </StackPanel>
+                    </Border>
+                </Grid>
+
+                <Border Grid.Row="1"
+                        Background="{DynamicResource AppTabBarBackgroundBrush}"
+                        BorderBrush="{DynamicResource AppBorderBrush}"
+                        BorderThickness="0,1,0,0"
+                        MinHeight="38"
+                        Padding="8,0,8,4">
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+                                  VerticalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding OpenTabs}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="ws:ScreenTabSession">
+                                    <Border Classes="tab-pill"
+                                            Classes.active="{Binding IsActive}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Classes="tab-select-btn"
+                                                    Content="{Binding Title}"
+                                                    Command="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).SelectTabCommand}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Classes="tab-close-btn"
+                                                    Content="×"
+                                                    Command="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).CloseTabCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip.Tip="Close tab" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </Border>
-            </StackPanel>
+            </Grid>
         </SplitView.Content>
     </SplitView>
 </Window>

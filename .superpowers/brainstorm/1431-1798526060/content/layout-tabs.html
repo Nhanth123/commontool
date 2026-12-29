@@ -1,0 +1,301 @@
+<h2>How should open tabs and the bottom-right command box sit in CommonTool?</h2>
+<p class="subtitle">All three options open each typed screen as a new tab and keep the command box at the bottom-right. Pick the layout that matches what you meant by "nails to the right screen".</p>
+
+<style>
+  .win-frame {
+    border: 1px solid var(--border, #334155);
+    border-radius: 8px;
+    overflow: hidden;
+    background: #181c24;
+    color: #f8fafc;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    height: 230px;
+  }
+  .win-title {
+    background: #0f131a;
+    padding: 5px 10px;
+    font-size: 10px;
+    color: #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 1px solid #2a3242;
+  }
+  .win-body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .sidebar {
+    width: 96px;
+    background: #11141b;
+    border-right: 1px solid #2a3242;
+    padding: 8px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .sidebar-title {
+    font-weight: 600;
+    font-size: 10px;
+    color: #cbd5e1;
+    margin-bottom: 2px;
+  }
+  .side-btn {
+    background: #232a38;
+    border: 1px solid #3c485c;
+    border-radius: 4px;
+    padding: 4px 5px;
+    font-size: 9px;
+    color: #e2e8f0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .workspace {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    position: relative;
+  }
+  .workspace-row {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .tab-bar {
+    display: flex;
+    gap: 2px;
+    padding: 5px 8px 0 8px;
+    background: #141820;
+    border-bottom: 1px solid #2a3242;
+    align-items: flex-end;
+  }
+  .tab {
+    padding: 4px 8px;
+    font-size: 9.5px;
+    border-radius: 5px 5px 0 0;
+    background: #1e2430;
+    color: #94a3b8;
+    border: 1px solid #2a3242;
+    border-bottom: none;
+    white-space: nowrap;
+  }
+  .tab.active {
+    background: #222834;
+    color: #f8fafc;
+    border-color: #3b82f6;
+    font-weight: 600;
+  }
+  .tab-close {
+    margin-left: 5px;
+    opacity: 0.65;
+  }
+  .right-rail {
+    width: 102px;
+    background: #141820;
+    border-left: 1px solid #2a3242;
+    padding: 6px 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .vtab {
+    padding: 5px 6px;
+    font-size: 9.5px;
+    border-radius: 4px;
+    background: #1e2430;
+    color: #94a3b8;
+    border: 1px solid #2a3242;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .vtab.active {
+    background: #222834;
+    color: #f8fafc;
+    border-left: 3px solid #3b82f6;
+    font-weight: 600;
+  }
+  .pane-content {
+    flex: 1;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+  .card-box {
+    background: #222834;
+    border: 1px solid #333d4f;
+    border-radius: 6px;
+    padding: 8px;
+    font-size: 10px;
+    color: #cbd5e1;
+  }
+  .card-title {
+    font-weight: 600;
+    color: #f8fafc;
+    margin-bottom: 4px;
+  }
+  .bottom-bar {
+    border-top: 1px solid #2a3242;
+    background: #131720;
+    padding: 5px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-mini {
+    font-size: 9.5px;
+    color: #94a3b8;
+  }
+  .cmd-box {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #0f131a;
+    border: 1px solid #3b82f6;
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    color: #93c5fd;
+    min-width: 145px;
+  }
+  .cmd-prompt {
+    color: #60a5fa;
+    font-weight: 700;
+  }
+  .cmd-enter {
+    margin-left: auto;
+    font-size: 9px;
+    color: #94a3b8;
+    background: #1e293b;
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+  .mini-menu-btn {
+    background: #232a38;
+    border: 1px solid #3c485c;
+    color: #cbd5e1;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 10px;
+    margin-right: 4px;
+    margin-bottom: 3px;
+  }
+</style>
+
+<div class="cards">
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding: 10px;">
+      <div class="win-frame">
+        <div class="win-title"><span>CommonTool</span><span>— □ ×</span></div>
+        <div class="win-body">
+          <div class="sidebar">
+            <div class="sidebar-title">Tools</div>
+            <div class="side-btn">Clean Desktop</div>
+            <div class="side-btn">Remove Deploy</div>
+            <div class="side-btn">Upload Message</div>
+          </div>
+          <div class="workspace">
+            <div class="tab-bar">
+              <div class="tab">CLEAN,DESKTOP<span class="tab-close">×</span></div>
+              <div class="tab active">MQ,UPLOAD<span class="tab-close">×</span></div>
+            </div>
+            <div class="pane-content">
+              <div class="card-box">
+                <div class="card-title">MQ,UPLOAD</div>
+                Active screen fills the right-hand workspace. Typing another command appends a new tab here.
+              </div>
+            </div>
+            <div class="bottom-bar">
+              <span class="status-mini">Ready</span>
+              <div class="cmd-box"><span class="cmd-prompt">&gt;</span> MQ,UPLOAD <span class="cmd-enter">↵</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>A — Top Tabs in Right Pane (Recommended)</h3>
+      <p>Left Tools sidebar stays as-is. The right-hand workspace holds horizontal tabs along the top; each typed screen opens as a new tab there, with the command box pinned at the bottom-right.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding: 10px;">
+      <div class="win-frame">
+        <div class="win-title"><span>CommonTool</span><span>— □ ×</span></div>
+        <div class="win-body">
+          <div class="sidebar">
+            <div class="sidebar-title">Tools</div>
+            <div class="side-btn">Clean Desktop</div>
+            <div class="side-btn">Remove Deploy</div>
+            <div class="side-btn">Upload Message</div>
+          </div>
+          <div class="workspace">
+            <div class="workspace-row">
+              <div class="pane-content">
+                <div class="card-box">
+                  <div class="card-title">MQ,UPLOAD</div>
+                  Active screen in the center. Open tabs stack vertically, nailed along the right edge.
+                </div>
+              </div>
+              <div class="right-rail">
+                <div class="vtab"><span>CLEAN,DESK</span><span>×</span></div>
+                <div class="vtab active"><span>MQ,UPLOAD</span><span>×</span></div>
+              </div>
+            </div>
+            <div class="bottom-bar">
+              <span class="status-mini">Ready</span>
+              <div class="cmd-box"><span class="cmd-prompt">&gt;</span> MQ,UPLOAD <span class="cmd-enter">↵</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>B — Vertical Tab Rail on the Right Edge</h3>
+      <p>Open screens are nailed as a vertical stack of tabs pinned to the far right edge of the window — handy if you expect to keep 8–10 screens open at once.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding: 10px;">
+      <div class="win-frame">
+        <div class="win-title"><span>CommonTool</span><span>— □ ×</span></div>
+        <div class="win-body">
+          <div class="workspace">
+            <div class="tab-bar">
+              <span class="mini-menu-btn">☰</span>
+              <div class="tab">CLEAN,DESKTOP<span class="tab-close">×</span></div>
+              <div class="tab active">MQ,UPLOAD<span class="tab-close">×</span></div>
+            </div>
+            <div class="pane-content">
+              <div class="card-box">
+                <div class="card-title">MQ,UPLOAD</div>
+                Sidebar stays collapsed behind ☰ until needed, giving maximum width to open tabs (closest to command-first T24).
+              </div>
+            </div>
+            <div class="bottom-bar">
+              <span class="status-mini">Ready</span>
+              <div class="cmd-box"><span class="cmd-prompt">&gt;</span> MQ,UPLOAD <span class="cmd-enter">↵</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body">
+      <h3>C — Collapsible Sidebar + Full-Width Tabs</h3>
+      <p>Same horizontal tabs and bottom-right command box, but the left Tools menu collapses by default so tabs get the full window width.</p>
+    </div>
+  </div>
+</div>

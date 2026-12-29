@@ -31,6 +31,12 @@ internal static class Assert
             throw new InvalidOperationException(message ?? "Expected value not to be null.");
     }
 
+    public static void Null(object? value, string? message = null)
+    {
+        if (value is not null)
+            throw new InvalidOperationException(message ?? $"Expected null, but got '{value}'.");
+    }
+
     public static void Contains(string expectedSubstring, string actual, string? message = null)
     {
         if (actual is null || !actual.Contains(expectedSubstring, StringComparison.Ordinal))
