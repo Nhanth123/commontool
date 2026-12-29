@@ -3,11 +3,8 @@ using System.Collections;
 using System.IO;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using CommunityToolkit.Mvvm.Input;
-using Serilog;
 using IBM.WMQ;
-using Serilog.Core;
-
+using Serilog;
 
 namespace CommonTool.Views;
 
@@ -18,95 +15,27 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
-    private readonly string _desktopPath = @"C:\\Users\\nhanth37440\\Desktop\\";
-    private readonly string _sacomFolderPath = @"C:\\SacomDeploy";
-    
-    private readonly Hashtable _connectionProperties;
-    private readonly string _queueManagerName;
-    private readonly string _queueName;
-    
+    private readonly Hashtable? _connectionProperties = null;
+    private readonly string? _queueManagerName = null;
+    private readonly string? _queueName = null;
 
     public void OnClick(object sender, RoutedEventArgs args)
     {
-        // RemoveDesktopIcon();
-        // RemoveSacomDeployFolder();
-
-        SendMessage(_sacomFolderPath);
+        SendMessage(string.Empty);
     }
 
-    private void AppAbout_OnClick(object? sender, System.EventArgs args) {
-
-    }
-
-    private void AppPreferences_OnClick(object? sender, System.EventArgs args) {
-    
-    }
-
-    private void RemoveDesktopIcon()
+    private void AppAbout_OnClick(object? sender, System.EventArgs args)
     {
-        Log.Information("Desktop path: {Path}", _desktopPath);
-
-        if (string.IsNullOrEmpty(_desktopPath) || !Directory.Exists(_desktopPath))
-        {
-            Log.Warning("Desktop path is invalid");
-            return;
-        }
-
-        foreach (var file in Directory.GetFiles(_desktopPath, "*.url"))
-        {
-            try
-            {
-                File.Delete(file);
-                Log.Information("Removed: {File}", Path.GetFileName(file));
-            }
-            catch (IOException ex)
-            {
-                Log.Error(ex, "Error removing file: {File}", file);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                Log.Error(ex, "UnauthorizedAccess exception: {File}", file);
-            }
-        }
     }
 
-    private void RemoveSacomDeployFolder()
+    private void AppPreferences_OnClick(object? sender, System.EventArgs args)
     {
-        
-        Log.Information("Desktop path: {Path}", _sacomFolderPath);
-
-        try
-        {
-            if (Directory.Exists(_sacomFolderPath))
-            {
-                Directory.Delete(_sacomFolderPath, true); // true = recursive delete
-                Log.Information($"Removed folder: {_sacomFolderPath}");
-            }
-            else
-            {
-               Log.Error($"Folder does not exist: {_sacomFolderPath}");
-            }
-        }
-        catch (IOException e)
-        {
-            Log.Error($"IO Error: {e.Message}");
-        }
-        catch (UnauthorizedAccessException e)
-        {
-            Log.Error($"Access Error: {e.Message}");
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Unexpected Error: {e.Message}");
-        }
     }
-
 
     private void UploadMessageToQueue()
     {
-        
     }
-    
+
     public void SendMessage(string filePath)
     {
         if (!File.Exists(filePath))
@@ -115,8 +44,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        MQQueueManager queueManager = null;
-        MQQueue queue = null;
+        MQQueueManager? queueManager = null;
+        MQQueue? queue = null;
 
         try
         {
@@ -141,7 +70,7 @@ public partial class MainWindow : Window
 
                 var putOptions = new MQPutMessageOptions();
                 queue.Put(mqMessage, putOptions);
-                
+
                 messageCount++;
             }
 
@@ -162,5 +91,4 @@ public partial class MainWindow : Window
             queueManager?.Disconnect();
         }
     }
-    
 }
